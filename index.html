@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Дневник тренировок</title>
+<style>
+  :root {
+    --bg: #f4f6f8; --card: #fff; --text: #222; --muted: #64748b;
+    --border: #cbd5e1; --primary: #1e293b; --accent: #16a34a;
+    --danger: #dc2626; --soft: #f1f5f9; --nav-bg: #334155; --nav-active: #0f172a;
+  }
+  body.dark {
+    --bg: #0f172a; --card: #1e293b; --text: #e2e8f0; --muted: #94a3b8;
+    --border: #334155; --primary: #e2e8f0; --accent: #22c55e;
+    --danger: #f87171; --soft: #334155; --nav-bg: #1e293b; --nav-active: #020617;
+  }
+  * { box-sizing: border-box; font-family: Arial, sans-serif; transition: background 0.2s, color 0.2s; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  header { background: var(--primary); color: #fff; padding: 12px; display: flex; justify-content: space-between; align-items: center; }
+  body.dark header { color: var(--text); }
+  header h1 { margin: 0; font-size: 16px; }
+  .theme-btn { background: rgba(255,255,255,0.15); color: #fff; border: none; border-radius: 6px; padding: 6px 10px; font-size: 16px; cursor: pointer; }
+  body.dark .theme-btn { background: rgba(255,255,255,0.1); }
+  nav { display: flex; background: var(--nav-bg); overflow-x: auto; }
+  nav button { flex: 1; min-width: 70px; padding: 12px 6px; border: none; background: none; color: #cbd5e1; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  nav button.active { background: var(--nav-active); color: #fff; font-weight: bold; }
+  .container { padding: 12px; max-width: 750px; margin: auto; }
+  
+  .week-select { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .week-select button { flex: 1; padding: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .week-select button.active { background: #f59e0b; color: #fff; border-color: #f59e0b; font-weight: bold; }
+  
+  .day-select { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; }
+  .day-select button { flex: 0 0 auto; padding: 8px 12px; border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 6px; cursor: pointer; }
+  .day-select button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  body.dark .day-select button.active { color: #0f172a; }
+  
+  .card { background: var(--card); border-radius: 8px; padding: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .ex-title { font-weight: bold; font-size: 15px; margin-bottom: 4px; }
+  .ex-desc { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .sets { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sets label { display: flex; align-items: center; gap: 4px; font-size: 13px; background: var(--soft); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+  .sets input { width: 18px; height: 18px; cursor: pointer; }
+  
+  .note-box { margin-bottom: 10px; }
+  .note-box textarea { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; resize: vertical; min-height: 50px; background: var(--card); color: var(--text); }
+  .btn-finish { width: 100%; padding: 14px; font-size: 16px; font-weight: bold; background: var(--accent); color: #fff; border: none; border-radius: 8px; margin-top: 10px; cursor: pointer; }
+  .btn-finish:disabled { background: #94a3b8; cursor: not-allowed; }
+  .result { background: #dcfce7; border-left: 4px solid var(--accent); padding: 12px; border-radius: 6px; margin-top: 10px; display: none; color: #166534; }
+  body.dark .result { background: #14532d; color: #bbf7d0; }
+  .result.show { display: block; }
+  .result h3 { margin: 0 0 4px; font-size: 15px; }
+  .result p { margin: 0; font-size: 14px; }
+
+  .progress-bar { background: var(--soft); border-radius: 6px; height: 10px; margin-bottom: 12px; overflow: hidden; }
+  .progress-bar > div { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s; }
+  .progress-text { font-size: 12px; color: var(--muted); margin-bottom: 4px; text-align: right; }
+
+  .stats-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  .stat-card { background: var(--card); border-radius: 8px; padding: 10px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .stat-card .num { font-size: 20px; font-weight: bold; color: var(--primary); }
+  .stat-card .lbl { font-size: 10px; color: var(--muted); }
+  
+  .chart-box { background: var(--card); border-radius: 8px; padding: 12px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .chart-box h4 { margin: 0 0 10px; font-size: 14px; }
+  .chart { display: flex; align-items: flex-end; gap: 3px; height: 100px; overflow-x: auto; padding-bottom: 4px; }
+  .bar-wrapper { display: flex; flex-direction: column; align-items: center; min-width: 14px; flex: 1; }
+  .bar { width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 2px; }
+  .bar.empty { background: var(--soft); }
+  .bar-label { font-size: 9px; color: var(--muted); margin-top: 2px; }
+  
+  .analytics-item { background: var(--card); border-radius: 8px; padding: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .analytics-item .date { font-weight: bold; font-size: 14px; }
+  .analytics-item .cal { color: var(--danger); font-weight: bold; font-size: 13px; }
+  .analytics-item ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+  .analytics-item .note { font-size: 12px; color: var(--muted); font-style: italic; margin-top: 6px; }
+  .empty { text-align: center; color: var(--muted); padding: 30px 0; font-size: 14px; }
+  .delete-btn { float: right; background: #fee2e2; color: #b91c1c; border: none; border-radius: 4px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
+  body.dark .delete-btn { background: #7f1d1d; color: #fecaca; }
+  
+  .btn-csv { width: 100%; padding: 10px; font-size: 14px; background: #3b82f6; color: #fff; border: none; border-radius: 6px; margin-bottom: 8px; cursor: pointer; }
+  .btn-secondary { width: 100%; padding: 10px; font-size: 14px; background: var(--soft); color: var(--text); border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; cursor: pointer; }
+  .footer-note { font-size: 11px; color: var(--muted); text-align: center; margin: 20px 0; }
+
+  .badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .badge { background: var(--card); border-radius: 8px; padding: 10px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.08); opacity: 0.4; }
+  .badge.unlocked { opacity: 1; border: 2px solid var(--accent); }
+  .badge .icon { font-size: 24px; }
+  .badge .name { font-size: 11px; margin-top: 4px; color: var(--muted); }
+  .badge.unlocked .name { color: var(--text); font-weight: bold; }
+
+  .weight-input { display: flex; gap: 8px; margin-bottom: 12px; }
+  .weight-input input { flex: 1; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; background: var(--card); color: var(--text); }
+  .weight-input button { padding: 10px 16px; background: var(--accent); color: #fff; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
+  .weight-chart { display: flex; align-items: flex-end; gap: 2px; height: 100px; margin-bottom: 8px; }
+  .wpoint { flex: 1; background: #3b82f6; border-radius: 2px 2px 0 0; min-height: 2px; position: relative; }
+  .wpoint .tip { display: none; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: #000; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 10px; white-space: nowrap; z-index: 10; }
+  .wpoint:hover .tip { display: block; }
+  .weight-stats { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+
+  .editor-row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
+  .editor-row input[type=text] { flex: 2; min-width: 120px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; background: var(--card); color: var(--text); }
+  .editor-row input[type=number] { width: 70px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; background: var(--card); color: var(--text); }
+  .editor-row .del { background: #fee2e2; color: #b91c1c; border: none; border-radius: 6px; padding: 8px 10px; cursor: pointer; }
+  body.dark .editor-row .del { background: #7f1d1d; color: #fecaca; }
+  .editor-row .label-mini { font-size: 11px; color: var(--muted); width: 30px; }
+  .add-btn { width: 100%; padding: 10px; background: var(--soft); border: 1px dashed var(--border); border-radius: 6px; color: var(--muted); cursor: pointer; margin-bottom: 12px; }
+
+  @media (max-width: 500px) {
+    .stats-summary { grid-template-columns: repeat(2, 1fr); }
+    .badges { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏋️ Дневник тренировок</h1>
+  <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">🌙</button>
+</header>
+
+<nav>
+  <button id="tab-workout" class="active" onclick="showTab('workout')">Тренировка</button>
+  <button id="tab-stats" onclick="showTab('stats')">Аналитика</button>
+  <button id="tab-weight" onclick="showTab('weight')">Вес</button>
+  <button id="tab-badges" onclick="showTab('badges')">Достижения</button>
+  <button id="tab-editor" onclick="showTab('editor')">План</button>
+</nav>
+
+<!-- ТРЕНИРОВКА -->
+<div id="workout-view" class="container">
+  <div class="week-select" id="weekSelect"></div>
+  <div class="day-select" id="daySelect"></div>
+  <div class="progress-text" id="progressText">Выполнено 0 из 0 подходов</div>
+  <div class="progress-bar"><div id="progressFill"></div></div>
+  <div id="exerciseList"></div>
+  <div class="note-box">
+    <textarea id="noteInput" placeholder="Как самочувствие? (необязательно)"></textarea>
+  </div>
+  <button class="btn-finish" id="finishBtn" onclick="finishWorkout()">✅ Завершить тренировку</button>
+  <div class="result" id="resultBox"></div>
+</div>
+
+<!-- АНАЛИТИКА -->
+<div id="stats-view" class="container" style="display:none;">
+  <div class="stats-summary" id="statsSummary"></div>
+  <div class="chart-box">
+    <h4>📈 Тренировки за последние 30 дней (ккал)</h4>
+    <div class="chart" id="chart"></div>
+  </div>
+  <button class="btn-csv" onclick="exportCSV()">📤 Скачать историю в CSV</button>
+  <button class="btn-secondary" onclick="exportJSON()">💾 Сохранить бэкап (JSON)</button>
+  <button class="btn-secondary" onclick="document.getElementById('importFile').click()">📂 Загрузить бэкап</button>
+  <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+  <h3 style="margin-top:12px;">📊 История тренировок</h3>
+  <div id="analyticsList"></div>
+</div>
+
+<!-- ВЕС -->
+<div id="weight-view" class="container" style="display:none;">
+  <h3 style="margin-top:0;">⚖️ Дневник веса</h3>
+  <div class="weight-input">
+    <input type="number" id="weightInput" step="0.1" placeholder="Вес, кг" min="30" max="200">
+    <button onclick="addWeight()">Записать</button>
+  </div>
+  <div class="weight-stats" id="weightStats"></div>
+  <div class="chart-box">
+    <h4>Динамика веса (последние 60 дней)</h4>
+    <div class="weight-chart" id="weightChart"></div>
+  </div>
+  <div id="weightHistory"></div>
+</div>
+
+<!-- ДОСТИЖЕНИЯ -->
+<div id="badges-view" class="container" style="display:none;">
+  <h3 style="margin-top:0;">🏆 Достижения</h3>
+  <div class="badges" id="badgesList"></div>
+  <p style="font-size:13px;color:var(--muted);">Бейджи открываются автоматически. Чем больше тренируешься — тем больше наград.</p>
+</div>
+
+<!-- РЕДАКТОР ПЛАНА -->
+<div id="editor-view" class="container" style="display:none;">
+  <h3 style="margin-top:0;">✏️ Редактор плана</h3>
+  <p style="font-size:13px;color:var(--muted);">Сначала выберите неделю (A/B/C/D), затем день. Каждая неделя может иметь свой план.</p>
+  <div class="week-select" id="editorWeekSelect"></div>
+  <div class="day-select" id="editorDaySelect"></div>
+  <div id="editorRows"></div>
+  <button class="add-btn" onclick="addExercise()">+ Добавить упражнение</button>
+  <button class="btn-finish" style="background:#3b82f6;" onclick="savePlan()">💾 Сохранить план</button>
+  <button class="btn-secondary" style="margin-top:8px;" onclick="resetPlan()">↺ Сбросить к стандартному</button>
+</div>
+
+<div class="footer-note">Данные сохраняются в этом браузере. Делайте бэкап (JSON) периодически.</div>
+
+<script>
+// ===== БАЗОВЫЙ ПЛАН (Неделя A) =====
+const BASE_PLANS = {
+  'Пн': { title: 'Грудь + Трицепс + Пресс', exercises: [
+    { name: 'Отжимания от пола (или с колен)', reps: '8–12', sets: 4, met: 8 },
+    { name: 'Отжимания с узкой постановкой рук', reps: '10–12', sets: 3, met: 8 },
+    { name: 'Разведение гантелей лежа', reps: '12–15', sets: 3, met: 5 },
+    { name: 'Обратные отжимания от стула (трицепс)', reps: '10–12', sets: 3, met: 6 },
+    { name: 'Скручивания с отягощением', reps: '12–15', sets: 3, met: 4 },
+    { name: 'Боковая планка (на локте)', reps: '30–40 сек на сторону', sets: 2, met: 4 }
+  ]},
+  'Вт': { title: 'Спина + Бицепс + Пресс', exercises: [
+    { name: 'Тяга гантели в наклоне', reps: '10–12 на руку', sets: 4, met: 6 },
+    { name: 'Тяга резинового эспандера к поясу', reps: '12–15', sets: 3, met: 5 },
+    { name: 'Тяга гантелей к подбородку', reps: '12–15', sets: 3, met: 6 },
+    { name: 'Сгибание рук с гантелями (бицепс)', reps: '10–12', sets: 3, met: 4 },
+    { name: 'Подъем ног лежа', reps: '12–15', sets: 3, met: 4 },
+    { name: '«Велосипед»', reps: '30–40 сек', sets: 3, met: 4 }
+  ]},
+  'Ср': { title: 'Ноги + Пресс', exercises: [
+    { name: 'Приседания с гантелями', reps: '12–15', sets: 4, met: 7 },
+    { name: 'Выпады вперед/назад', reps: '10–12 на ногу', sets: 3, met: 6 },
+    { name: 'Болгарский сплит-присед', reps: '10–12 на ногу', sets: 3, met: 6 },
+    { name: 'Подъемы на носки', reps: '15–20', sets: 4, met: 4 },
+    { name: 'Скручивания с отягощением', reps: '12–15', sets: 3, met: 4 },
+    { name: 'Планка классическая', reps: '40–60 сек', sets: 3, met: 4 }
+  ]},
+  'Чт': { title: 'Плечи + Трапеция + Пресс', exercises: [
+    { name: 'Разведение гантелей в стороны', reps: '12–15', sets: 4, met: 5 },
+    { name: 'Разведение гантелей в наклоне (задние дельты)', reps: '12–15', sets: 3, met: 4 },
+    { name: 'Жим гантелей вверх', reps: '10–12', sets: 3, met: 6 },
+    { name: 'Шраги с гантелями', reps: '12–15', sets: 3, met: 4 },
+    { name: 'Подъем ног лежа', reps: '12–15', sets: 3, met: 4 },
+    { name: 'Боковая планка', reps: '30–40 сек на сторону', sets: 2, met: 4 }
+  ]},
+  'Пт': { title: 'Руки + Задняя поверхность бедра + Пресс', exercises: [
+    { name: 'Румынская тяга с гантелями', reps: '12', sets: 4, met: 6 },
+    { name: 'Сгибание рук с гантелями (бицепс)', reps: '10–12', sets: 3, met: 4 },
+    { name: 'Разгибание рук из-за головы (трицепс)', reps: '10–12', sets: 3, met: 4 },
+    { name: 'Молотковые сгибания', reps: '10–12', sets: 3, met: 4 },
+    { name: '«Велосипед»', reps: '30–40 сек', sets: 3, met: 4 },
+    { name: 'Планка классическая', reps: '40–60 сек', sets: 3, met: 4 }
+  ]}
+};
+
+// ===== ГЕНЕРАЦИЯ 4 НЕДЕЛЬ (A, B, C, D) =====
+function makeWeeks() {
+  const A = JSON.parse(JSON.stringify(BASE_PLANS));
+  const B = JSON.parse(JSON.stringify(A));
+  Object.keys(B).forEach(day => { B[day].exercises.forEach(ex => { ex.sets = Math.min(ex.sets + 1, 6); }); });
+  const C = JSON.parse(JSON.stringify(A));
+  Object.keys(C).forEach(day => {
+    C[day].exercises.forEach(ex => {
+      ex.sets = Math.min(ex.sets + 1, 6);
+      if (ex.reps.includes('–')) {
+        const [a, b] = ex.reps.split('–').map(Number);
+        ex.reps = `${Math.max(a - 2, 4)}–${Math.max(b - 3, 6)}`;
+      }
+      ex.met = ex.met + 1;
+    });
+  });
+  const D = JSON.parse(JSON.stringify(A));
+  Object.keys(D).forEach(day => { D[day].exercises.forEach(ex => { ex.sets = Math.max(ex.sets - 1, 2); }); });
+  return { A, B, C, D };
+}
+
+const DEFAULT_WEEKS = makeWeeks();
+const WEEK_LETTERS = ['A', 'B', 'C', 'D'];
+const WEEK_NAMES = { A: 'A (база)', B: 'B (объем)', C: 'C (сила)', D: 'D (разгрузка)' };
+
+// ===== СОСТОЯНИЕ =====
+const WEEK_DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт'];
+let weeks = JSON.parse(localStorage.getItem('trainingWeeks') || 'null') || JSON.parse(JSON.stringify(DEFAULT_WEEKS));
+let currentWeek = 'A';
+let currentDay = 'Пн';
+let editorWeek = 'A';
+let editorDay = 'Пн';
+let checkState = {};
+let stats = JSON.parse(localStorage.getItem('trainingStats') || '[]');
+let weights = JSON.parse(localStorage.getItem('trainingWeights') || '[]');
+let badges = JSON.parse(localStorage.getItem('trainingBadges') || '[]');
+
+// ===== ТЕМА =====
+function toggleTheme() {
+  document.body.classList.toggle('dark');
+  const isDark = document.body.classList.contains('dark');
+  localStorage.setItem('trainingTheme', isDark ? 'dark' : 'light');
+  document.getElementById('themeBtn').textContent = isDark ? '☀️' : '🌙';
+}
+if (localStorage.getItem('trainingTheme') === 'dark') {
+  document.body.classList.add('dark');
+  document.getElementById('themeBtn').textContent = '☀️';
+}
+
+// ===== ВКЛАДКИ =====
+function showTab(tab) {
+  ['workout','stats','weight','badges','editor'].forEach(t => {
+    document.getElementById(t + '-view').style.display = t === tab ? 'block' : 'none';
+    document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+  });
+  if (tab === 'stats') renderAnalytics();
+  if (tab === 'weight') renderWeight();
+  if (tab === 'badges') renderBadges();
+  if (tab === 'editor') renderEditor();
+}
+
+// ===== ВЫБОР НЕДЕЛИ И ДНЯ (тренировка) =====
+function renderWeekSelect() {
+  const box = document.getElementById('weekSelect');
+  box.innerHTML = '';
+  WEEK_LETTERS.forEach(w => {
+    const b = document.createElement('button');
+    b.textContent = WEEK_NAMES[w];
+    b.className = w === currentWeek ? 'active' : '';
+    b.onclick = () => { currentWeek = w; renderWeekSelect(); renderExercises(); };
+    box.appendChild(b);
+  });
+}
+
+function renderDaySelect() {
+  const box = document.getElementById('daySelect');
+  box.innerHTML = '';
+  WEEK_DAYS.forEach(d => {
+    const b = document.createElement('button');
+    b.textContent = d;
+    b.className = d === currentDay ? 'active' : '';
+    b.onclick = () => { currentDay = d; renderDaySelect(); renderExercises(); };
+    box.appendChild(b);
+  });
+}
+
+// ===== УПРАЖНЕНИЯ =====
+function renderExercises() {
+  const plan = weeks[currentWeek][currentDay];
+  const box = document.getElementById('exerciseList');
+  box.innerHTML = '';
+  document.getElementById('resultBox').classList.remove('show');
+  document.getElementById('finishBtn').disabled = false;
+  checkState = {};
+
+  plan.exercises.forEach((ex, exIdx) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<div class="ex-title">${ex.name}</div>
+      <div class="ex-desc">Повторения: ${ex.reps} | Подходов: ${ex.sets}</div>`;
+    const setsBox = document.createElement('div');
+    setsBox.className = 'sets';
+    for (let s = 1; s <= ex.sets; s++) {
+      const label = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.onchange = () => { checkState[`${exIdx}|${s}`] = cb.checked; updateProgress(); };
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(`Подход ${s}`));
+      setsBox.appendChild(label);
+    }
+    card.appendChild(setsBox);
+    box.appendChild(card);
+  });
+  updateProgress();
+}
+
+function updateProgress() {
+  const plan = weeks[currentWeek][currentDay];
+  const totalSets = plan.exercises.reduce((s, e) => s + e.sets, 0);
+  const doneSets = Object.values(checkState).filter(Boolean).length;
+  const pct = totalSets ? Math.round(doneSets / totalSets * 100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressText').textContent = `Выполнено ${doneSets} из ${totalSets} подходов (${pct}%)`;
+  document.getElementById('finishBtn').disabled = doneSets === 0;
+}
+
+// ===== ЗАВЕРШЕНИЕ =====
+function finishWorkout() {
+  const plan = weeks[currentWeek][currentDay];
+  let totalCal = 0;
+  let doneExercises = [];
+
+  plan.exercises.forEach((ex, exIdx) => {
+    let doneSets = 0;
+    for (let s = 1; s <= ex.sets; s++) {
+      if (checkState[`${exIdx}|${s}`]) doneSets++;
+    }
+    if (doneSets > 0) {
+      const cal = ex.met * 72 * (doneSets * 1 / 60);
+      totalCal += cal;
+      doneExercises.push({ name: ex.name, sets: doneSets, reps: ex.reps });
+    }
+  });
+
+  totalCal = Math.round(totalCal);
+  const note = document.getElementById('noteInput').value.trim();
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('ru-RU') + ' ' + now.toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
+  const isoDate = now.toISOString().slice(0, 10);
+
+  stats.unshift({
+    date: dateStr, isoDate, week: currentWeek, day: currentDay,
+    title: plan.title, exercises: doneExercises, calories: totalCal, note
+  });
+  localStorage.setItem('trainingStats', JSON.stringify(stats));
+
+  const phrases = [
+    '🔥 Отличная работа! Ты становишься сильнее.',
+    '💪 Мышцы растут, когда ты преодолеваешь себя. Так держать!',
+    '🏆 Еще один шаг к цели. Гордись собой!',
+    '⚡ Тренировка зачтена! Ты молодец.',
+    '🚀 Дисциплина побеждает мотивацию. Ты это доказал.'
+  ];
+  const phrase = phrases[Math.floor(Math.random() * phrases.length)];
+  const box = document.getElementById('resultBox');
+  box.innerHTML = `<h3>${phrase}</h3><p>Сожжено примерно <b>${totalCal} ккал</b>.</p>`;
+  box.classList.add('show');
+  document.getElementById('finishBtn').disabled = true;
+  document.getElementById('noteInput').value = '';
+
+  checkBadges();
+
+  setTimeout(() => { renderExercises(); }, 5000);
+}
+
+// ===== АНАЛИТИКА =====
+function renderAnalytics() {
+  const totalWorkouts = stats.length;
+  const totalCal = stats.reduce((s, i) => s + i.calories, 0);
+  const avgCal = totalWorkouts ? Math.round(totalCal / totalWorkouts) : 0;
+  const streak = calcStreak();
+  document.getElementById('statsSummary').innerHTML = `
+    <div class="stat-card"><div class="num">${totalWorkouts}</div><div class="lbl">Тренировок</div></div>
+    <div class="stat-card"><div class="num">${totalCal}</div><div class="lbl">Всего ккал</div></div>
+    <div class="stat-card"><div class="num">${avgCal}</div><div class="lbl">Ср. ккал</div></div>
+    <div class="stat-card"><div class="num">${streak}🔥</div><div class="lbl">Дней подряд</div></div>
+  `;
+  renderChart();
+  const box = document.getElementById('analyticsList');
+  if (stats.length === 0) {
+    box.innerHTML = '<div class="empty">Пока нет завершенных тренировок.</div>';
+    return;
+  }
+  box.innerHTML = '';
+  stats.forEach((item, idx) => {
+    const div = document.createElement('div');
+    div.className = 'analytics-item';
+    div.innerHTML = `
+      <button class="delete-btn" onclick="deleteStat(${idx})">Удалить</button>
+      <div class="date">${item.date} — Неделя ${item.week}, ${item.day} (${item.title})</div>
+      <div class="cal">≈ ${item.calories} ккал</div>
+      <ul>${item.exercises.map(e => `<li>${e.name}: ${e.sets} подх. × ${e.reps}</li>`).join('')}</ul>
+      ${item.note ? `<div class="note">«${item.note}»</div>` : ''}
+    `;
+    box.appendChild(div);
+  });
+}
+
+function renderChart() {
+  const chart = document.getElementById('chart');
+  chart.innerHTML = '';
+  const today = new Date();
+  const byDate = {};
+  stats.forEach(s => { byDate[s.isoDate] = (byDate[s.isoDate] || 0) + s.calories; });
+  let maxCal = 0;
+  const labels = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const iso = d.toISOString().slice(0, 10);
+    const cal = byDate[iso] || 0;
+    if (cal > maxCal) maxCal = cal;
+    labels.push({ iso, cal, label: d.getDate() });
+  }
+  if (maxCal === 0) maxCal = 1;
+  labels.forEach(item => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'bar-wrapper';
+    const bar = document.createElement('div');
+    bar.className = 'bar' + (item.cal === 0 ? ' empty' : '');
+    bar.style.height = item.cal === 0 ? '2px' : `${Math.max(4, (item.cal / maxCal) * 90)}px`;
+    bar.title = `${item.iso}: ${item.cal} ккал`;
+    const lbl = document.createElement('div');
+    lbl.className = 'bar-label';
+    lbl.textContent = item.label;
+    wrapper.appendChild(bar);
+    wrapper.appendChild(lbl);
+    chart.appendChild(wrapper);
+  });
+}
+
+function calcStreak() {
+  const dates = new Set(stats.map(s => s.isoDate));
+  let streak = 0;
+  const d = new Date();
+  while (true) {
+    const iso = d.toISOString().slice(0, 10);
+    if (dates.has(iso)) { streak++; d.setDate(d.getDate() - 1); }
+    else break;
+  }
+  return streak;
+}
+
+function deleteStat(idx) {
+  if (!confirm('Удалить эту запись?')) return;
+  stats.splice(idx, 1);
+  localStorage.setItem('trainingStats', JSON.stringify(stats));
+  renderAnalytics();
+}
+
+// ===== ВЕС =====
+function addWeight() {
+  const input = document.getElementById('weightInput');
+  const val = parseFloat(input.value);
+  if (!val || val < 30 || val > 200) { alert('Введите корректный вес (30–200 кг)'); return; }
+  const iso = new Date().toISOString().slice(0, 10);
+  const existing = weights.findIndex(w => w.iso === iso);
+  if (existing >= 0) weights[existing].value = val;
+  else weights.push({ iso, value: val });
+  weights.sort((a, b) => a.iso.localeCompare(b.iso));
+  localStorage.setItem('trainingWeights', JSON.stringify(weights));
+  input.value = '';
+  renderWeight();
+  checkBadges();
+}
+
+function renderWeight() {
+  const statsBox = document.getElementById('weightStats');
+  if (weights.length === 0) {
+    statsBox.textContent = 'Пока нет записей. Внесите первый вес.';
+    document.getElementById('weightChart').innerHTML = '';
+    document.getElementById('weightHistory').innerHTML = '';
+    return;
+  }
+  const last = weights[weights.length - 1];
+  const monthAgo = new Date(); monthAgo.setDate(monthAgo.getDate() - 30);
+  const isoLimit = monthAgo.toISOString().slice(0, 10);
+  const monthWeights = weights.filter(w => w.iso >= isoLimit);
+  let diffText = '';
+  if (monthWeights.length > 1) {
+    const diff = (last.value - monthWeights[0].value).toFixed(1);
+    diffText = ` | За месяц: ${diff > 0 ? '+' : ''}${diff} кг`;
+  }
+  statsBox.textContent = `Текущий вес: ${last.value} кг (${last.iso})${diffText}`;
+
+  const chart = document.getElementById('weightChart');
+  chart.innerHTML = '';
+  const last60 = weights.slice(-60);
+  const vals = last60.map(w => w.value);
+  const min = Math.min(...vals) - 1;
+  const max = Math.max(...vals) + 1;
+  const range = max - min || 1;
+  last60.forEach(w => {
+    const div = document.createElement('div');
+    div.className = 'wpoint';
+    const h = ((w.value - min) / range) * 90 + 4;
+    div.style.height = h + 'px';
+    div.innerHTML = `<div class="tip">${w.iso}: ${w.value} кг</div>`;
+    chart.appendChild(div);
+  });
+
+  const hist = document.getElementById('weightHistory');
+  hist.innerHTML = '';
+  [...weights].reverse().slice(0, 10).forEach((w, i) => {
+    const realIdx = weights.length - 1 - i;
+    const div = document.createElement('div');
+    div.className = 'analytics-item';
+    div.innerHTML = `<button class="delete-btn" onclick="deleteWeight(${realIdx})">Удалить</button>
+      <div class="date">${w.iso}</div><div class="cal">${w.value} кг</div>`;
+    hist.appendChild(div);
+  });
+}
+
+function deleteWeight(idx) {
+  if (!confirm('Удалить запись веса?')) return;
+  weights.splice(idx, 1);
+  localStorage.setItem('trainingWeights', JSON.stringify(weights));
+  renderWeight();
+}
+
+// ===== ДОСТИЖЕНИЯ =====
+const ALL_BADGES = [
+  { id: 'first', icon: '🌟', name: 'Первая тренировка', check: s => s.length >= 1 },
+  { id: 'ten', icon: '🔟', name: '10 тренировок', check: s => s.length >= 10 },
+  { id: 'thirty', icon: '🏅', name: '30 тренировок', check: s => s.length >= 30 },
+  { id: 'fifty', icon: '🥇', name: '50 тренировок', check: s => s.length >= 50 },
+  { id: 'streak7', icon: '🔥', name: '7 дней подряд', check: s => calcStreak() >= 7 },
+  { id: 'streak30', icon: '⚡', name: '30 дней подряд', check: s => calcStreak() >= 30 },
+  { id: 'cal5k', icon: '💥', name: '5000 ккал', check: s => s.reduce((a, b) => a + b.calories, 0) >= 5000 },
+  { id: 'cal10k', icon: '🚀', name: '10000 ккал', check: s => s.reduce((a, b) => a + b.calories, 0) >= 10000 },
+  { id: 'weight', icon: '⚖️', name: 'Первый вес', check: s => weights.length >= 1 }
+];
+
+function checkBadges() {
+  let changed = false;
+  ALL_BADGES.forEach(b => {
+    if (b.check(stats) && !badges.includes(b.id)) {
+      badges.push(b.id);
+      changed = true;
+    }
+  });
+  if (changed) localStorage.setItem('trainingBadges', JSON.stringify(badges));
+}
+
+function renderBadges() {
+  checkBadges();
+  const box = document.getElementById('badgesList');
+  box.innerHTML = '';
+  ALL_BADGES.forEach(b => {
+    const div = document.createElement('div');
+    const unlocked = badges.includes(b.id);
+    div.className = 'badge' + (unlocked ? ' unlocked' : '');
+    div.innerHTML = `<div class="icon">${b.icon}</div><div class="name">${b.name}</div>`;
+    box.appendChild(div);
+  });
+}
+
+// ===== РЕДАКТОР ПЛАНА =====
+function renderEditor() {
+  renderEditorWeekSelect();
+  renderEditorDaySelect();
+  renderEditorRows();
+}
+
+function renderEditorWeekSelect() {
+  const box = document.getElementById('editorWeekSelect');
+  box.innerHTML = '';
+  WEEK_LETTERS.forEach(w => {
+    const b = document.createElement('button');
+    b.textContent = WEEK_NAMES[w];
+    b.className = w === editorWeek ? 'active' : '';
+    b.onclick = () => { editorWeek = w; renderEditorWeekSelect(); renderEditorRows(); };
+    box.appendChild(b);
+  });
+}
+
+function renderEditorDaySelect() {
+  const box = document.getElementById('editorDaySelect');
+  box.innerHTML = '';
+  WEEK_DAYS.forEach(d => {
+    const b = document.createElement('button');
+    b.textContent = d;
+    b.className = d === editorDay ? 'active' : '';
+    b.onclick = () => { editorDay = d; renderEditorDaySelect(); renderEditorRows(); };
+    box.appendChild(b);
+  });
+}
+
+function renderEditorRows() {
+  const plan = weeks[editorWeek][editorDay];
+  const box = document.getElementById('editorRows');
+  box.innerHTML = '';
+  plan.exercises.forEach((ex, idx) => {
+    const row = document.createElement('div');
+    row.className = 'editor-row';
+    row.innerHTML = `
+      <input type="text" value="${ex.name}" onchange="updateEx(${idx}, 'name', this.value)">
+      <input type="text" value="${ex.reps}" style="width:80px" title="Повторения" onchange="updateEx(${idx}, 'reps', this.value)">
+      <input type="number" value="${ex.sets}" min="1" max="10" title="Подходы" onchange="updateEx(${idx}, 'sets', parseInt(this.value) || 1)">
+      <button class="del" onclick="deleteEx(${idx})">✕</button>
+    `;
+    box.appendChild(row);
+  });
+}
+
+function updateEx(idx, field, value) {
+  weeks[editorWeek][editorDay].exercises[idx][field] = value;
+}
+
+function deleteEx(idx) {
+  weeks[editorWeek][editorDay].exercises.splice(idx, 1);
+  renderEditorRows();
+}
+
+function addExercise() {
+  weeks[editorWeek][editorDay].exercises.push({ name: 'Новое упражнение', reps: '10–12', sets: 3, met: 5 });
+  renderEditorRows();
+}
+
+function savePlan() {
+  localStorage.setItem('trainingWeeks', JSON.stringify(weeks));
+  alert('План сохранен!');
+  renderExercises();
+}
+
+function resetPlan() {
+  if (!confirm('Сбросить план для этой недели и дня к стандартному?')) return;
+  const def = JSON.parse(JSON.stringify(DEFAULT_WEEKS));
+  weeks[editorWeek][editorDay] = def[editorWeek][editorDay];
+  renderEditorRows();
+  savePlan();
+}
+
+// ===== ЭКСПОРТ/ИМПОРТ =====
+function exportCSV() {
+  if (stats.length === 0) { alert('Нет данных.'); return; }
+  let csv = 'Дата,Неделя,День,Название,Упражнение,Подходы,Повторы,Калории,Заметка\n';
+  stats.forEach(s => {
+    s.exercises.forEach(e => {
+      csv += `"${s.date}","${s.week}","${s.day}","${s.title}","${e.name}","${e.sets}","${e.reps}","${s.calories}","${s.note || ''}"\n`;
+    });
+  });
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'training_history.csv';
+  link.click();
+}
+
+function exportJSON() {
+  const data = { stats, weights, badges, weeks };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'training_backup.json';
+  link.click();
+}
+
+function importJSON(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (data.stats) stats = data.stats;
+      if (data.weights) weights = data.weights;
+      if (data.badges) badges = data.badges;
+      if (data.weeks) weeks = data.weeks;
+      localStorage.setItem('trainingStats', JSON.stringify(stats));
+      localStorage.setItem('trainingWeights', JSON.stringify(weights));
+      localStorage.setItem('trainingBadges', JSON.stringify(badges));
+      localStorage.setItem('trainingWeeks', JSON.stringify(weeks));
+      alert('Данные загружены!');
+      renderAnalytics();
+    } catch (err) { alert('Ошибка чтения файла'); }
+  };
+  reader.readAsText(file);
+}
+
+// ===== СТАРТ =====
+renderWeekSelect();
+renderDaySelect();
+renderExercises();
+</script>
+</body>
+</html>
